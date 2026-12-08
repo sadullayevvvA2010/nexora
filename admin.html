@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXORA — Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/modules.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar"></aside>
+  <main class="main-content">
+    <div class="topbar">
+      <div class="topbar-left"><h1 class="page-title" data-i18n="admin_title"></h1></div>
+      <div class="topbar-right"></div>
+    </div>
+    <div class="page-content">
+      <div class="demo-banner" style="background:rgba(239,68,68,0.1);border-color:rgba(239,68,68,0.3);color:var(--danger)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span data-i18n="admin_access_warning"></span>
+      </div>
+
+      <div class="admin-stats">
+        <div class="stat-card">
+          <div class="stat-header"><div class="stat-icon purple"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div></div>
+          <div class="stat-value" id="totalUsers">0</div>
+          <div class="stat-label" data-i18n="total_users"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header"><div class="stat-icon green"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg></div></div>
+          <div class="stat-value" id="totalSubs">0</div>
+          <div class="stat-label" data-i18n="total_subscriptions"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header"><div class="stat-icon blue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div></div>
+          <div class="stat-value" id="totalProjects">0</div>
+          <div class="stat-label" data-i18n="total_projects"></div>
+        </div>
+      </div>
+
+      <div class="admin-panel">
+        <h3 class="panel-title" style="margin-bottom:16px" data-i18n="admin_users"></h3>
+        <div class="table-wrapper">
+          <table class="table">
+            <thead><tr>
+              <th data-i18n="member_name"></th>
+              <th data-i18n="email"></th>
+              <th data-i18n="status"></th>
+            </tr></thead>
+            <tbody id="usersTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="admin-panel">
+        <h3 class="panel-title" style="margin-bottom:16px" data-i18n="admin_logs"></h3>
+        <div id="logsList"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  import { initApp, t } from './js/app.js';
+  import { Auth } from './js/auth.js';
+  import { Storage } from './js/storage.js';
+  import { CONFIG } from './js/config.js';
+  import { Utils } from './js/utils.js';
+
+  if (!initApp()) throw new Error('auth');
+
+  // Demo access check (not secure)
+  const user = Auth.getCurrent();
+  if (!user) window.location.href = 'login.html';
+
+  const users = Auth.getUsers();
+  $('#totalUsers').textContent = users.length || 1;
+  $('#totalSubs').textContent = users.filter(u => Storage.get(CONFIG.STORAGE_KEYS.SUBSCRIPTION, {}).plan === 'premium').length;
+  $('#totalProjects').textContent = Storage.get(CONFIG.STORAGE_KEYS.PROJECTS, []).length;
+
+  const allUsers = users.length ? users : [user];
+  $('#usersTable').innerHTML = allUsers.map(u => `
+    <tr>
+      <td>${Utils.escapeHtml(u.fullName || 'User')}</td>
+      <td>${Utils.escapeHtml(u.email)}</td>
+      <td><span class="badge badge-success">active</span></td>
+    </tr>`).join('');
+
+  const acts = Storage.get(CONFIG.STORAGE_KEYS.ACTIVITY, []);
+  $('#logsList').innerHTML = acts.length
+    ? acts.slice(0, 20).map(a => `
+      <div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border-color)">
+        <div style="font-size:12px;color:var(--text-tertiary);min-width:100px">${Utils.timeAgo(a.at)}</div>
+        <div style="font-size:13px">${Utils.escapeHtml(a.text)}</div>
+      </div>`).join('')
+    : `<div class="empty-state"><p>${t('no_activity')}</p></div>`;
+</script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXORA — Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/modules.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar"></aside>
+  <main class="main-content">
+    <div class="topbar">
+      <div class="topbar-left"><h1 class="page-title" data-i18n="nav_dashboard"></h1></div>
+      <div class="topbar-right"></div>
+    </div>
+    <div class="page-content">
+      <div style="margin-bottom:24px">
+        <h2 style="font-size:1.5rem;margin-bottom:4px" id="welcomeLine"></h2>
+        <p class="text-secondary" data-i18n="dashboard_subtitle"></p>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-header"><div class="stat-icon purple">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          </div></div>
+          <div class="stat-value" id="statProjects">0</div>
+          <div class="stat-label" data-i18n="total_projects"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header"><div class="stat-icon orange">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div></div>
+          <div class="stat-value" id="statActive">0</div>
+          <div class="stat-label" data-i18n="active_tasks"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header"><div class="stat-icon green">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+          </div></div>
+          <div class="stat-value" id="statDone">0</div>
+          <div class="stat-label" data-i18n="completed_tasks"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header"><div class="stat-icon blue">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          </div></div>
+          <div class="stat-value" id="statProductivity">0%</div>
+          <div class="stat-label" data-i18n="productivity"></div>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="panel">
+          <div class="panel-header"><h3 class="panel-title" data-i18n="productivity_chart"></h3></div>
+          <div class="chart-container"><div class="chart-bars" id="weekChart"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3 class="panel-title" data-i18n="quick_actions"></h3></div>
+          <div class="quick-actions">
+            <a href="projects.html" class="quick-action">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span class="quick-action-label" data-i18n="new_project"></span>
+            </a>
+            <a href="tasks.html" class="quick-action">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <span class="quick-action-label" data-i18n="new_task"></span>
+            </a>
+            <a href="documents.html" class="quick-action">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <span class="quick-action-label" data-i18n="new_document"></span>
+            </a>
+            <a href="assistant.html" class="quick-action">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></svg>
+              <span class="quick-action-label" data-i18n="nav_assistant"></span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="panel">
+          <div class="panel-header"><h3 class="panel-title" data-i18n="recent_activity"></h3></div>
+          <div class="activity-list" id="activityList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3 class="panel-title" data-i18n="upcoming_deadlines"></h3></div>
+          <div class="deadline-list" id="deadlineList"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  import { bootstrapApp } from './js/bootstrap.js';
+  import { t, I18n } from './js/app.js';
+  import { Auth } from './js/auth.js';
+  import { Tasks } from './js/tasks.js';
+  import { Projects } from './js/projects.js';
+  import { Analytics } from './js/analytics.js';
+  import { ActivityLog } from './js/activity-logger.js';
+  import { Utils } from './js/utils.js';
+
+  if (!bootstrapApp()) throw new Error('auth');
+
+  const $ = s => document.querySelector(s);
+  const user = Auth.getCurrent();
+
+  function render() {
+    const stats = Analytics.overview();
+    const user0 = Auth.getCurrent();
+    $('#welcomeLine').textContent = `${t('welcome_back')}, ${user0.fullName || user0.email.split('@')[0]} 👋`;
+
+    $('#statProjects').textContent = Projects.getAll().length;
+    $('#statActive').textContent = stats.active;
+    $('#statDone').textContent = stats.completed;
+    $('#statProductivity').textContent = stats.productivityRate + '%';
+
+    // Week chart
+    const labels = { uz: ['Du','Se','Cho','Pa','Ju','Sha','Ya'], ru: ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'], en: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] };
+    const lbl = labels[I18n.lang] || labels.en;
+    const counts = Analytics.weeklyCompletion();
+    const max = Math.max(1, ...counts);
+    $('#weekChart').innerHTML = counts.map((c, i) => `
+      <div class="chart-bar-wrapper">
+        <div class="chart-bar" style="height:${(c/max)*100}%;min-height:4px" title="${c}"></div>
+        <div class="chart-bar-label">${lbl[i]}</div>
+      </div>`).join('');
+
+    // Activity
+    const acts = ActivityLog.all(6);
+    $('#activityList').innerHTML = acts.length
+      ? acts.map(a => `
+        <div class="activity-item">
+          <div class="activity-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div class="activity-content">
+            <div class="activity-text">${Utils.escapeHtml(a.text)}</div>
+            <div class="activity-time">${Utils.timeAgo(a.at)}</div>
+          </div>
+        </div>`).join('')
+      : `<div class="empty-state"><p>${t('no_activity')}</p></div>`;
+
+    // Deadlines
+    const upcoming = Tasks.getAll().filter(x => !x.completed && x.deadline)
+      .sort((a,b) => new Date(a.deadline) - new Date(b.deadline)).slice(0, 5);
+    $('#deadlineList').innerHTML = upcoming.length
+      ? upcoming.map(task => {
+        const d = new Date(task.deadline);
+        return `
+          <div class="deadline-item">
+            <div class="deadline-date">
+              <div class="deadline-day">${d.getDate()}</div>
+              <div class="deadline-month">${d.toLocaleString('en', { month: 'short' })}</div>
+            </div>
+            <div class="deadline-info">
+              <div class="deadline-title">${Utils.escapeHtml(task.title)}</div>
+              <div class="deadline-project">${task.priority}</div>
+            </div>
+          </div>`;
+      }).join('')
+      : `<div class="empty-state"><p>${t('no_deadlines')}</p></div>`;
+  }
+
+  render();
+  window.addEventListener('nexora:lang-changed', render);
+</script>
+</body>
+</html>

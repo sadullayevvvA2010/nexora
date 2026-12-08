@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXORA — Chat</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/modules.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar"></aside>
+  <main class="main-content">
+    <div class="topbar">
+      <div class="topbar-left"><h1 class="page-title" data-i18n="chat_title"></h1></div>
+      <div class="topbar-right"></div>
+    </div>
+    <div class="page-content" style="padding:0">
+      <div class="chat-layout">
+        <div class="chat-sidebar">
+          <div class="demo-banner" style="margin-bottom:12px;font-size:11px;padding:8px 12px">
+            <span data-i18n="local_demo_notice"></span>
+          </div>
+          <div id="chatList"></div>
+        </div>
+        <div class="chat-main">
+          <div class="chat-header">
+            <div>
+              <div style="font-weight:700" id="chatTitle"></div>
+              <div style="font-size:12px;color:var(--text-tertiary)" id="chatSubtitle"></div>
+            </div>
+          </div>
+          <div class="chat-messages" id="messages"></div>
+          <div class="chat-input-area">
+            <div class="chat-input-wrapper">
+              <textarea class="chat-input" id="chatInput" rows="1" data-i18n-placeholder="type_message"></textarea>
+              <button class="btn btn-primary" id="sendBtn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  import { initApp, t, I18n } from './js/app.js';
+  import { Storage } from './js/storage.js';
+  import { CONFIG } from './js/config.js';
+  import { Auth } from './js/auth.js';
+  import { Utils, showToast } from './js/utils.js';
+
+  if (!initApp()) throw new Error('auth');
+  const $ = s => document.querySelector(s);
+  const KEY = CONFIG.STORAGE_KEYS.CHAT;
+
+  let chats = Storage.get(KEY, []);
+  let currentId = chats[0]?.id || null;
+
+  if (chats.length === 0) {
+    const c = {
+      id: Utils.uid(), name: 'General',
+      messages: [{ role: 'system', text: 'Demo chat. Real multi-user requires backend.', at: new Date().toISOString() }],
+      createdAt: new Date().toISOString()
+    };
+    chats = [c];
+    currentId = c.id;
+    Storage.set(KEY, chats);
+  }
+
+  function getCurrent() { return chats.find(c => c.id === currentId); }
+
+  function render() {
+    $('#chatList').innerHTML = chats.map(c => `
+      <div class="conversation-item ${c.id === currentId ? 'active' : ''}" data-id="${c.id}">
+        <div class="conversation-title">${Utils.escapeHtml(c.name)}</div>
+        <div class="conversation-preview">${c.messages.length ? Utils.escapeHtml(c.messages[c.messages.length-1].text.slice(0, 30)) : '—'}</div>
+      </div>`).join('');
+    document.querySelectorAll('.conversation-item').forEach(el => {
+      el.onclick = () => { currentId = el.dataset.id; render(); };
+    });
+
+    const conv = getCurrent();
+    if (!conv) return;
+    $('#chatTitle').textContent = conv.name;
+    $('#chatSubtitle').textContent = 'Demo · local only';
+
+    const box = $('#messages');
+    box.innerHTML = conv.messages.map(m => `
+      <div class="assistant-message ${m.role === 'user' ? 'user' : 'bot'}">
+        <div class="avatar avatar-sm">${m.role === 'user' ? 'U' : 'S'}</div>
+        <div>
+          <div class="message-bubble">${Utils.escapeHtml(m.text)}</div>
+          <div class="message-time">${Utils.formatDateTime(m.at, I18n.lang)}</div>
+        </div>
+      </div>`).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function send() {
+    const input = $('#chatInput');
+    const text = input.value.trim();
+    if (!text) return;
+    const conv = getCurrent();
+    conv.messages.push({ role: 'user', text, at: new Date().toISOString() });
+    Storage.set(KEY, chats);
+    input.value = '';
+    render();
+
+    // demo reply
+    setTimeout(() => {
+      conv.messages.push({
+        role: 'bot',
+        text: `Demo echo: "${text}". Haqiqiy real-time chat uchun backend kerak.`,
+        at: new Date().toISOString()
+      });
+      Storage.set(KEY, chats);
+      render();
+    }, 500);
+  }
+
+  $('#sendBtn').onclick = send;
+  $('#chatInput').onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  };
+
+  render();
+  window.addEventListener('nexora:lang-changed', render);
+</script>
+</body>
+</html>

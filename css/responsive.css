@@ -1,0 +1,76 @@
+/* ============================================
+   NEXORA - RESPONSIVE
+   ============================================ */
+
+@media (max-width: 1024px) {
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .kanban-board { grid-template-columns: 1fr; }
+  .chat-layout { grid-template-columns: 260px 1fr; }
+  .settings-layout { grid-template-columns: 200px 1fr; }
+  .footer-grid { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    transform: translateX(-100%);
+    box-shadow: var(--shadow-lg);
+  }
+  .sidebar.mobile-open { transform: translateX(0); }
+  .main-content { margin-left: 0; }
+  .mobile-toggle { display: flex; }
+  .nav-links { display: none; }
+  .mobile-menu-btn { display: flex; }
+  .hero-stats { gap: var(--space-xl); }
+  .chat-layout {
+    grid-template-columns: 1fr;
+    position: relative;
+  }
+  .chat-sidebar {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    transform: translateX(-100%);
+    transition: var(--transition);
+  }
+  .chat-sidebar.mobile-open { transform: translateX(0); }
+  .settings-layout { grid-template-columns: 1fr; }
+  .settings-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: var(--space-sm);
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --header-height: 56px;
+    --space-xl: 24px;
+    --space-2xl: 32px;
+    --space-3xl: 48px;
+  }
+  .page-content { padding: var(--space-md); }
+  .topbar { padding: 0 var(--space-md); }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .hero-actions { flex-direction: column; }
+  .hero-actions .btn { width: 100%; }
+  .footer-grid { grid-template-columns: 1fr; gap: var(--space-xl); }
+  .profile-stats { margin-left: 0; }
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .toolbar-left, .toolbar-right { width: 100%; }
+  .search-box { min-width: 100%; }
+  .projects-grid { grid-template-columns: 1fr; }
+  .calendar-cell { min-height: 64px; padding: 4px; }
+  .calendar-date { font-size: var(--fs-xs); }
+  .quick-actions { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 480px) {
+  .stats-grid { grid-template-columns: 1fr; }
+  .modal { padding: var(--space-lg); }
+  .toast-container { left: var(--space-md); right: var(--space-md); bottom: var(--space-md); }
+  .toast { min-width: 0; width: 100%; }
+  .hero-title { font-size: 1.8rem; }
+  .calendar-grid { font-size: 0.7rem; }
+  .calendar-event { display: none; }
+  .task-actions { opacity: 1; }
+}

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXORA — Documents</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/modules.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar"></aside>
+  <main class="main-content">
+    <div class="topbar">
+      <div class="topbar-left"><h1 class="page-title" data-i18n="documents_title"></h1></div>
+      <div class="topbar-right"></div>
+    </div>
+    <div class="page-content">
+      <div class="toolbar">
+        <div class="search-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="searchInput" data-i18n-placeholder="search">
+        </div>
+        <button class="btn btn-primary" id="newDocBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span data-i18n="new_document"></span>
+        </button>
+      </div>
+      <div class="docs-grid" id="docsGrid"></div>
+    </div>
+  </main>
+</div>
+
+<!-- Editor Modal -->
+<div class="modal-overlay" id="docModal">
+  <div class="modal" style="max-width:800px">
+    <div class="modal-header">
+      <h3 class="modal-title" id="modalTitle"></h3>
+      <button class="modal-close" data-close-modal>✕</button>
+    </div>
+    <form id="docForm">
+      <input type="hidden" name="id">
+      <div class="form-group">
+        <label class="form-label" data-i18n="document_title"></label>
+        <input type="text" class="form-input" name="title" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="document_content"></label>
+        <textarea class="form-textarea" name="content" rows="14"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal data-i18n="cancel"></button>
+        <button type="submit" class="btn btn-primary" data-i18n="save"></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script type="module">
+  import { initApp, t, I18n } from './js/app.js';
+  import { Storage } from './js/storage.js';
+  import { CONFIG } from './js/config.js';
+  import { Utils, showToast, confirmDialog } from './js/utils.js';
+
+  if (!initApp()) throw new Error('auth');
+  const $ = s => document.querySelector(s);
+  const KEY = CONFIG.STORAGE_KEYS.DOCUMENTS;
+  let searchTerm = '';
+
+  function getDocs() { return Storage.get(KEY, []); }
+  function saveDocs(list) { Storage.set(KEY, list); }
+
+  function render() {
+    let docs = getDocs();
+    if (searchTerm) docs = docs.filter(d => d.title.toLowerCase().includes(searchTerm.toLowerCase()) || (d.content || '').toLowerCase().includes(searchTerm.toLowerCase()));
+    const grid = $('#docsGrid');
+    if (docs.length === 0) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <h3>${t('no_documents')}</h3>
+      </div>`;
+      return;
+    }
+    grid.innerHTML = docs.map(d => `
+      <div class="doc-card" data-id="${d.id}">
+        <div class="doc-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <div class="doc-title">${Utils.escapeHtml(d.title)}</div>
+        <div class="doc-meta">${Utils.formatDate(d.updatedAt || d.createdAt, I18n.lang)}</div>
+        <div style="margin-top:12px;display:flex;gap:4px" class="task-actions" >
+          <button class="btn btn-icon btn-ghost" data-edit="${d.id}" title="${t('edit')}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>
+          </button>
+          <button class="btn btn-icon btn-ghost" data-export="${d.id}" title="${t('export_txt')}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </button>
+          <button class="btn btn-icon btn-ghost" data-delete="${d.id}" title="${t('delete')}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          </button>
+        </div>
+      </div>`).join('');
+
+    grid.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openModal(getDocs().find(x => x.id === b.dataset.edit)));
+    grid.querySelectorAll('[data-delete]').forEach(b => b.onclick = async () => {
+      if (!(await confirmDialog(t('confirm_delete')))) return;
+      saveDocs(getDocs().filter(x => x.id !== b.dataset.delete));
+      render();
+      showToast(t('toast_deleted'), 'success');
+    });
+    grid.querySelectorAll('[data-export]').forEach(b => b.onclick = () => {
+      const doc = getDocs().find(x => x.id === b.dataset.export);
+      if (!doc) return;
+      const blob = new Blob([doc.content || ''], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (doc.title || 'document') + '.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  const modal = $('#docModal');
+  const form = $('#docForm');
+  function openModal(doc = null) {
+    form.reset();
+    form.id.value = doc ? doc.id : '';
+    $('#modalTitle').textContent = doc ? t('edit') : t('new_document');
+    if (doc) {
+      form.title.value = doc.title;
+      form.content.value = doc.content || '';
+    }
+    modal.classList.add('active');
+  }
+  document.querySelectorAll('[data-close-modal]').forEach(b => b.onclick = () => modal.classList.remove('active'));
+  modal.onclick = (e) => { if (e.target === modal) modal.classList.remove('active'); };
+
+  $('#newDocBtn').onclick = () => openModal();
+
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const data = {
+      title: form.title.value.trim(),
+      content: form.content.value
+    };
+    if (!data.title) { showToast(t('toast_required'), 'error'); return; }
+    const docs = getDocs();
+    if (form.id.value) {
+      const idx = docs.findIndex(x => x.id === form.id.value);
+      docs[idx] = { ...docs[idx], ...data, updatedAt: new Date().toISOString() };
+    } else {
+      docs.push({
+        id: Utils.uid(), ...data,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+    }
+    saveDocs(docs);
+    modal.classList.remove('active');
+    render();
+    showToast(t('toast_saved'), 'success');
+  };
+
+  $('#searchInput').oninput = (e) => { searchTerm = e.target.value; render(); };
+
+  render();
+  window.addEventListener('nexora:lang-changed', render);
+</script>
+</body>
+</html>

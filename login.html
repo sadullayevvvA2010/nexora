@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXORA — Sign In</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/modules.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-header">
+      <a href="index.html" class="logo" style="justify-content:center;margin-bottom:16px">
+        <span class="logo-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M4 20V4l16 16V4"/></svg>
+        </span>
+        <span>NEXORA</span>
+      </a>
+      <h1 class="auth-title" data-i18n="login_title"></h1>
+      <p class="auth-subtitle" data-i18n="login_subtitle"></p>
+    </div>
+
+    <form id="loginForm">
+      <div class="form-group">
+        <label class="form-label" data-i18n="email"></label>
+        <input type="email" class="form-input" name="email" id="email" required>
+        <div class="form-error" data-error-for="email"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="password"></label>
+        <div class="password-field">
+          <input type="password" class="form-input" name="password" id="password" required>
+          <button type="button" class="password-toggle" id="togglePass" aria-label="Toggle">👁</button>
+        </div>
+        <div class="form-error" data-error-for="password"></div>
+      </div>
+      <div class="flex justify-between items-center" style="margin-bottom:16px">
+        <label class="checkbox-group">
+          <input type="checkbox" id="remember">
+          <span data-i18n="remember_me"></span>
+        </label>
+        <a href="#" class="auth-link" data-i18n="forgot_password"></a>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg" style="width:100%" data-i18n="login_button"></button>
+    </form>
+
+    <div class="auth-footer">
+      <span data-i18n="no_account"></span>
+      <a href="register.html" class="auth-link" data-i18n="create_one"></a>
+    </div>
+
+    <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--border-color);text-align:center">
+      <div data-lang-switcher></div>
+    </div>
+
+    <div class="demo-banner" style="margin-top:16px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <span data-i18n="login_demo_notice"></span>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { initPublic, t } from './js/app.js';
+  import { Auth } from './js/auth.js';
+  import { showToast, Utils } from './js/utils.js';
+
+  initPublic();
+
+  // redirect if already logged in
+  if (Auth.isLoggedIn()) {
+    window.location.href = 'dashboard.html';
+  }
+
+  const form = document.getElementById('loginForm');
+  const togglePass = document.getElementById('togglePass');
+  const passInput = document.getElementById('password');
+
+  togglePass.onclick = () => {
+    passInput.type = passInput.type === 'password' ? 'text' : 'password';
+  };
+
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const email = form.email.value.trim();
+    const password = form.password.value;
+    const remember = document.getElementById('remember').checked;
+
+    // clear errors
+    document.querySelectorAll('.form-error').forEach(el => el.classList.remove('visible'));
+
+    let valid = true;
+    if (!email) {
+      setError('email', t('required_field')); valid = false;
+    } else if (!Utils.validateEmail(email)) {
+      setError('email', t('invalid_email')); valid = false;
+    }
+    if (!password) {
+      setError('password', t('required_field')); valid = false;
+    }
+    if (!valid) return;
+
+    const res = Auth.login(email, password, remember);
+    if (res.ok) {
+      showToast(t('toast_login_success'), 'success');
+      setTimeout(() => window.location.href = 'dashboard.html', 400);
+    } else {
+      setError('password', t(res.error || 'invalid_credentials'));
+    }
+  };
+
+  function setError(field, msg) {
+    const el = document.querySelector(`[data-error-for="${field}"]`);
+    if (el) { el.textContent = msg; el.classList.add('visible'); }
+  }
+</script>
+</body>
+</html>

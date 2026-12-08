@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXORA — Tasks</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/modules.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar"></aside>
+  <main class="main-content">
+    <div class="topbar">
+      <div class="topbar-left"><h1 class="page-title" data-i18n="tasks_title"></h1></div>
+      <div class="topbar-right"></div>
+    </div>
+    <div class="page-content">
+      <div class="tabs">
+        <button class="tab active" data-view="list"><span data-i18n="view_list"></span></button>
+        <button class="tab" data-view="kanban"><span data-i18n="view_kanban"></span></button>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <div class="search-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="searchInput" data-i18n-placeholder="search">
+          </div>
+          <select class="form-select" id="filterStatus" style="width:auto">
+            <option value="all" data-i18n="all"></option>
+            <option value="todo" data-i18n="status_todo"></option>
+            <option value="in_progress" data-i18n="status_in_progress"></option>
+            <option value="done" data-i18n="status_done"></option>
+          </select>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn btn-primary" id="newTaskBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span data-i18n="new_task"></span>
+          </button>
+        </div>
+      </div>
+
+      <div id="listView">
+        <div class="task-list" id="taskList"></div>
+      </div>
+      <div id="kanbanView" class="hidden">
+        <div class="kanban-board" id="kanbanBoard"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="taskModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 class="modal-title" id="modalTitle"></h3>
+      <button class="modal-close" data-close-modal>✕</button>
+    </div>
+    <form id="taskForm">
+      <input type="hidden" name="id">
+      <div class="form-group">
+        <label class="form-label" data-i18n="task_title"></label>
+        <input type="text" class="form-input" name="title" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="task_project"></label>
+        <select class="form-select" name="projectId" id="projectSelect">
+          <option value="">—</option>
+        </select>
+      </div>
+      <div class="flex gap-md">
+        <div class="form-group" style="flex:1">
+          <label class="form-label" data-i18n="priority"></label>
+          <select class="form-select" name="priority">
+            <option value="low" data-i18n="priority_low"></option>
+            <option value="medium" data-i18n="priority_medium"></option>
+            <option value="high" data-i18n="priority_high"></option>
+            <option value="urgent" data-i18n="priority_urgent"></option>
+          </select>
+        </div>
+        <div class="form-group" style="flex:1">
+          <label class="form-label" data-i18n="status"></label>
+          <select class="form-select" name="status">
+            <option value="todo" data-i18n="status_todo"></option>
+            <option value="in_progress" data-i18n="status_in_progress"></option>
+            <option value="done" data-i18n="status_done"></option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="deadline"></label>
+        <input type="date" class="form-input" name="deadline">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal data-i18n="cancel"></button>
+        <button type="submit" class="btn btn-primary" data-i18n="save"></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script type="module">
+  import { initApp, t, I18n } from './js/app.js';
+  import { Storage } from './js/storage.js';
+  import { CONFIG } from './js/config.js';
+  import { Utils, showToast, confirmDialog } from './js/utils.js';
+
+  if (!initApp()) throw new Error('auth');
+  const $ = s => document.querySelector(s);
+  const TK = CONFIG.STORAGE_KEYS.TASKS;
+  const PK = CONFIG.STORAGE_KEYS.PROJECTS;
+
+  let currentView = 'list';
+  let searchTerm = '';
+  let filterStatus = 'all';
+
+  function getTasks() { return Storage.get(TK, []); }
+  function saveTasks(list) { Storage.set(TK, list); }
+  function getProjects() { return Storage.get(PK, []); }
+
+  function addActivity(text) {
+    const acts = Storage.get(CONFIG.STORAGE_KEYS.ACTIVITY, []);
+    acts.unshift({ id: Utils.uid(), type: 'task', text, at: new Date().toISOString() });
+    Storage.set(CONFIG.STORAGE_KEYS.ACTIVITY, acts.slice(0, 50));
+  }
+
+  function filterTasks() {
+    let list = getTasks();
+    if (searchTerm) {
+      list = list.filter(x => x.title.toLowerCase().includes(searchTerm.toLowerCase()));
+    }
+    if (filterStatus !== 'all') list = list.filter(x => x.status === filterStatus);
+    return list;
+  }
+
+  function renderList() {
+    const tasks = filterTasks();
+    const list = $('#taskList');
+    if (tasks.length === 0) {
+      list.innerHTML = `<div class="empty-state">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <h3>${t('no_tasks')}</h3>
+      </div>`;
+      return;
+    }
+    const projects = getProjects();
+    list.innerHTML = tasks.map(task => {
+      const project = projects.find(p => p.id === task.projectId);
+      return `
+        <div class="task-item ${task.completed ? 'completed' : ''}" data-id="${task.id}">
+          <button class="task-checkbox ${task.completed ? 'checked' : ''}" data-toggle="${task.id}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>
+          </button>
+          <div class="task-content">
+            <div class="task-title">${Utils.escapeHtml(task.title)}</div>
+            <div class="task-meta">
+              ${project ? `<span>📁 ${Utils.escapeHtml(project.title)}</span>` : ''}
+              <span class="badge badge-${task.priority === 'urgent' ? 'danger' : task.priority === 'high' ? 'warning' : task.priority === 'medium' ? 'info' : 'accent'}">${t('priority_' + task.priority)}</span>
+              ${task.deadline ? `<span>📅 ${Utils.formatDate(task.deadline, I18n.lang)}</span>` : ''}
+            </div>
+          </div>
+          <div class="task-actions">
+            <button class="btn btn-icon btn-ghost" data-edit="${task.id}" title="${t('edit')}">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>
+            </button>
+            <button class="btn btn-icon btn-ghost" data-delete="${task.id}" title="${t('delete')}">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+
+    list.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => toggleTask(b.dataset.toggle));
+    list.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openModal(getTasks().find(x => x.id === b.dataset.edit)));
+    list.querySelectorAll('[data-delete]').forEach(b => b.onclick = async () => {
+      if (!(await confirmDialog(t('confirm_delete')))) return;
+      saveTasks(getTasks().filter(x => x.id !== b.dataset.delete));
+      render();
+      showToast(t('toast_deleted'), 'success');
+    });
+  }
+
+  function renderKanban() {
+    const tasks = filterTasks();
+    const cols = [
+      { key: 'todo', label: t('status_todo') },
+      { key: 'in_progress', label: t('status_in_progress') },
+      { key: 'done', label: t('status_done') }
+    ];
+    $('#kanbanBoard').innerHTML = cols.map(col => {
+      const items = tasks.filter(x => x.status === col.key);
+      return `
+        <div class="kanban-column">
+          <div class="kanban-header">
+            <span>${col.label}</span>
+            <span class="kanban-count">${items.length}</span>
+          </div>
+          ${items.map(task => `
+            <div class="kanban-card" data-edit="${task.id}">
+              <div style="font-size:13px;font-weight:600;margin-bottom:8px">${Utils.escapeHtml(task.title)}</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <span class="badge badge-${task.priority === 'urgent' ? 'danger' : task.priority === 'high' ? 'warning' : task.priority === 'medium' ? 'info' : 'accent'}">${t('priority_' + task.priority)}</span>
+                ${task.deadline ? `<span style="font-size:11px;color:var(--text-tertiary)">${Utils.formatDate(task.deadline, I18n.lang)}</span>` : ''}
+              </div>
+            </div>`).join('')}
+        </div>`;
+    }).join('');
+    $('#kanbanBoard').querySelectorAll('[data-edit]').forEach(b => {
+      b.onclick = () => openModal(getTasks().find(x => x.id === b.dataset.edit));
+    });
+  }
+
+  function render() {
+    if (currentView === 'list') {
+      $('#listView').classList.remove('hidden');
+      $('#kanbanView').classList.add('hidden');
+      renderList();
+    } else {
+      $('#listView').classList.add('hidden');
+      $('#kanbanView').classList.remove('hidden');
+      renderKanban();
+    }
+  }
+
+  function toggleTask(id) {
+    const tasks = getTasks();
+    const idx = tasks.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    const task = tasks[idx];
+    task.completed = !task.completed;
+    task.status = task.completed ? 'done' : 'todo';
+    task.completedAt = task.completed ? new Date().toISOString() : null;
+    saveTasks(tasks);
+    if (task.completed) addActivity(`Vazifa "${task.title}" bajarildi`);
+    render();
+  }
+
+  // View tabs
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      tab.classList.add('active');
+      currentView = tab.dataset.view;
+      render();
+    };
+  });
+
+  // Modal
+  const modal = $('#taskModal');
+  const form = $('#taskForm');
+  function openModal(task = null) {
+    form.reset();
+    // fill projects
+    const sel = $('#projectSelect');
+    sel.innerHTML = '<option value="">—</option>' +
+      getProjects().map(p => `<option value="${p.id}">${Utils.escapeHtml(p.title)}</option>`).join('');
+    form.id.value = task ? task.id : '';
+    $('#modalTitle').textContent = task ? t('edit') : t('new_task');
+    if (task) {
+      form.title.value = task.title;
+      form.projectId.value = task.projectId || '';
+      form.priority.value = task.priority;
+      form.status.value = task.status;
+      form.deadline.value = task.deadline || '';
+    }
+    modal.classList.add('active');
+  }
+  function closeModal() { modal.classList.remove('active'); }
+  document.querySelectorAll('[data-close-modal]').forEach(b => b.onclick = closeModal);
+  modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+
+  $('#newTaskBtn').onclick = () => openModal();
+
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const data = {
+      title: form.title.value.trim(),
+      projectId: form.projectId.value,
+      priority: form.priority.value,
+      status: form.status.value,
+      deadline: form.deadline.value
+    };
+    if (!data.title) { showToast(t('toast_required'), 'error'); return; }
+    const tasks = getTasks();
+    if (form.id.value) {
+      const idx = tasks.findIndex(x => x.id === form.id.value);
+      const wasCompleted = tasks[idx].completed;
+      const nowCompleted = data.status === 'done';
+      tasks[idx] = {
+        ...tasks[idx], ...data,
+        completed: nowCompleted,
+        completedAt: nowCompleted ? (wasCompleted ? tasks[idx].completedAt : new Date().toISOString()) : null
+      };
+      addActivity(`Vazifa "${data.title}" yangilandi`);
+    } else {
+      tasks.push({
+        id: Utils.uid(), ...data,
+        completed: data.status === 'done',
+        completedAt: data.status === 'done' ? new Date().toISOString() : null,
+        createdAt: new Date().toISOString()
+      });
+      addActivity(`Vazifa "${data.title}" yaratildi`);
+    }
+    saveTasks(tasks);
+    closeModal();
+    render();
+    showToast(t('toast_saved'), 'success');
+  };
+
+  $('#searchInput').oninput = (e) => { searchTerm = e.target.value; render(); };
+  $('#filterStatus').onchange = (e) => { filterStatus = e.target.value; render(); };
+
+  render();
+  window.addEventListener('nexora:lang-changed', render);
+</script>
+</body>
+</html>

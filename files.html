@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXORA — Files</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/modules.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar"></aside>
+  <main class="main-content">
+    <div class="topbar">
+      <div class="topbar-left"><h1 class="page-title" data-i18n="files_title"></h1></div>
+      <div class="topbar-right"></div>
+    </div>
+    <div class="page-content">
+      <div class="toolbar">
+        <div class="search-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="searchInput" data-i18n-placeholder="search">
+        </div>
+        <div>
+          <input type="file" id="fileInput" multiple style="display:none">
+          <button class="btn btn-primary" id="uploadBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span data-i18n="upload_file"></span>
+          </button>
+        </div>
+      </div>
+      <div class="files-grid" id="filesGrid"></div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  import { initApp, t } from './js/app.js';
+  import { Storage } from './js/storage.js';
+  import { Utils, showToast, confirmDialog } from './js/utils.js';
+
+  if (!initApp()) throw new Error('auth');
+  const $ = s => document.querySelector(s);
+
+  let allFiles = [];
+  let searchTerm = '';
+
+  async function loadFiles() {
+    allFiles = await Storage.getAllFiles();
+    render();
+  }
+
+  function render() {
+    let files = allFiles;
+    if (searchTerm) files = files.filter(f => f.name.toLowerCase().includes(searchTerm.toLowerCase()));
+    const grid = $('#filesGrid');
+    if (files.length === 0) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <h3>${t('no_files')}</h3>
+      </div>`;
+      return;
+    }
+    grid.innerHTML = files.map(f => `
+      <div class="file-card">
+        <div class="file-icon">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <div class="file-name" title="${Utils.escapeHtml(f.name)}">${Utils.escapeHtml(f.name)}</div>
+        <div class="file-size">${Utils.formatBytes(f.size)}</div>
+        <button class="file-delete" data-id="${f.id}" title="${t('delete')}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        </button>
+      </div>`).join('');
+    grid.querySelectorAll('.file-delete').forEach(b => b.onclick = async () => {
+      if (!(await confirmDialog(t('file_delete_confirm')))) return;
+      await Storage.deleteFile(b.dataset.id);
+      await loadFiles();
+      showToast(t('toast_deleted'), 'success');
+    });
+  }
+
+  $('#uploadBtn').onclick = () => $('#fileInput').click();
+  $('#fileInput').onchange = async (e) => {
+    const files = Array.from(e.target.files);
+    for (const file of files) {
+      await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = async () => {
+          await Storage.saveFile({
+            id: Utils.uid(),
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            data: reader.result,
+            uploadedAt: new Date().toISOString()
+          });
+          resolve();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    e.target.value = '';
+    await loadFiles();
+    showToast(t('toast_saved'), 'success');
+  };
+
+  $('#searchInput').oninput = (e) => { searchTerm = e.target.value; render(); };
+
+  loadFiles();
+</script>
+</body>
+</html>

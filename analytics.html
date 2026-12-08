@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXORA — Analytics</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/modules.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar"></aside>
+  <main class="main-content">
+    <div class="topbar">
+      <div class="topbar-left"><h1 class="page-title" data-i18n="analytics_title"></h1></div>
+      <div class="topbar-right"></div>
+    </div>
+    <div class="page-content">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-header"><div class="stat-icon purple"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg></div></div>
+          <div class="stat-value" id="anaDone">0</div>
+          <div class="stat-label" data-i18n="completed_tasks"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header"><div class="stat-icon orange"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div></div>
+          <div class="stat-value" id="anaActive">0</div>
+          <div class="stat-label" data-i18n="active_tasks"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header"><div class="stat-icon blue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div></div>
+          <div class="stat-value" id="anaRate">0%</div>
+          <div class="stat-label" data-i18n="productivity"></div>
+        </div>
+      </div>
+
+      <div class="dashboard-grid dashboard-grid-full">
+        <div class="panel">
+          <div class="panel-header"><h3 class="panel-title" data-i18n="weekly_activity"></h3></div>
+          <div class="chart-container"><div class="chart-bars" id="weekChart"></div></div>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="panel">
+          <div class="panel-header"><h3 class="panel-title" data-i18n="completed_tasks_chart"></h3></div>
+          <div id="completedChart" style="display:flex;flex-direction:column;gap:12px;padding-top:12px"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><h3 class="panel-title" data-i18n="project_progress"></h3></div>
+          <div id="projectProgress" style="display:flex;flex-direction:column;gap:16px;padding-top:12px"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  import { initApp, t, I18n } from './js/app.js';
+  import { Storage } from './js/storage.js';
+  import { CONFIG } from './js/config.js';
+  import { Utils } from './js/utils.js';
+
+  if (!initApp()) throw new Error('auth');
+  const $ = s => document.querySelector(s);
+
+  function render() {
+    const tasks = Storage.get(CONFIG.STORAGE_KEYS.TASKS, []);
+    const projects = Storage.get(CONFIG.STORAGE_KEYS.PROJECTS, []);
+    const done = tasks.filter(x => x.completed).length;
+    const active = tasks.filter(x => !x.completed).length;
+    const rate = tasks.length ? Math.round(done / tasks.length * 100) : 0;
+    $('#anaDone').textContent = done;
+    $('#anaActive').textContent = active;
+    $('#anaRate').textContent = rate + '%';
+
+    // week chart
+    const labels = { uz: ['Du','Se','Cho','Pa','Ju','Sha','Ya'], ru: ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'], en: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] };
+    const lbl = labels[I18n.lang] || labels.en;
+    const counts = Array(7).fill(0);
+    tasks.forEach(task => {
+      if (task.completedAt) {
+        const days = Math.floor((Date.now() - new Date(task.completedAt).getTime()) / 864e5);
+        if (days >= 0 && days < 7) counts[6 - days]++;
+      }
+    });
+    const max = Math.max(1, ...counts);
+    $('#weekChart').innerHTML = counts.map((c, i) => `
+      <div class="chart-bar-wrapper">
+        <div class="chart-bar" style="height:${(c/max)*100}%;min-height:4px" title="${c}"></div>
+        <div class="chart-bar-label">${lbl[i]}</div>
+      </div>`).join('');
+
+    // completed by project
+    const byProject = {};
+    tasks.filter(x => x.completed).forEach(task => {
+      const key = task.projectId || 'none';
+      byProject[key] = (byProject[key] || 0) + 1;
+    });
+    $('#completedChart').innerHTML = Object.keys(byProject).length
+      ? Object.entries(byProject).map(([pid, count]) => {
+        const proj = projects.find(p => p.id === pid);
+        const name = proj ? proj.title : '—';
+        const total = tasks.filter(t => t.projectId === pid).length;
+        const pct = total ? Math.round(count / total * 100) : 0;
+        return `<div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><span>${Utils.escapeHtml(name)}</span><span>${count}/${total}</span></div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join('')
+      : `<p style="color:var(--text-tertiary);font-size:13px">${t('no_data')}</p>`;
+
+    // project progress
+    $('#projectProgress').innerHTML = projects.length
+      ? projects.slice(0, 6).map(p => `
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><span>${Utils.escapeHtml(p.title)}</span><span>${p.progress || 0}%</span></div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${p.progress || 0}%"></div></div>
+        </div>`).join('')
+      : `<p style="color:var(--text-tertiary);font-size:13px">${t('no_data')}</p>`;
+  }
+
+  render();
+  window.addEventListener('nexora:lang-changed', render);
+</script>
+</body>
+</html>
